@@ -1,7 +1,16 @@
-# Local builds, trade rules, and credentials
+# Personal builds, item screenshots and generated reports
 /builds/
+/items/
 /exports/
+*.html
+*.htm
+*.zip
+*.log
+
+# Local watch rules, credentials and runtime state
 /watchlist.toml
+discord-webhook
+trade-account
 .env
 .env.*
 *.sqlite*

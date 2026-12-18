@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import time
 from collections.abc import Callable, Iterable
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import httpx
@@ -18,6 +19,9 @@ from .query import (
     lock_securable_query,
 )
 from .redact import redact_secrets
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 MAX_FETCH_IDS = 10
 DEFAULT_MAX_WAIT_SEC = 30.0
@@ -131,7 +135,7 @@ class Trade2Client:
         self.cookie = cookie if cookie is not None else env_cookie()
         headers = {
             "Accept": "application/json",
-            "User-Agent": "poe2-build/1.0 (github.com/Zero6992/poe2-build)",
+            "User-Agent": "poe2-helper/1.0 (github.com/Zero6992/poe2_helper)",
         }
         if self.cookie:
             headers["Cookie"] = self.cookie
@@ -140,7 +144,7 @@ class Trade2Client:
         )
         self.limiter = RateLimiter(max_wait_sec=max_wait_sec, sleep=sleep, now=now)
 
-    def __enter__(self) -> Trade2Client:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:

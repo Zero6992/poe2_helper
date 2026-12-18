@@ -330,6 +330,26 @@ local function handle_trade_eval_items(params)
 	return res
 end
 
-M.rpc_handlers = { trade_generate_query = handle_trade_generate_query, trade_eval_items = handle_trade_eval_items }
+-- PoB item exports omit the panel. Let Item apply its own local modifiers
+-- and quality rules, without equipping it on the user's character.
+local function weapon_stats(params)
+	local raw = params.raw
+	if type(raw) ~= "string" or #raw > MAX_ITEM_TEXT then error("Invalid item text", 0) end
+	local item = H.make_obj("Item", raw)
+	if not (item and item.base and item.base.weapon) then return {} end
+	if not (item.corrupted or item.mirrored or item.sanctified) then
+		item.quality = math.max(item.quality or 0, 20)
+		item:BuildModList()
+	end
+	local w = item.weaponData and item.weaponData[1] or {}
+	return { dps = w.TotalDPS, pdps = w.PhysicalDPS, edps = w.ElementalDPS,
+		aps = w.AttackRate, crit = w.CritChance }
+end
+
+M.rpc_handlers = {
+	trade_generate_query = handle_trade_generate_query,
+	trade_eval_items = handle_trade_eval_items,
+	trade_weapon_stats = weapon_stats,
+}
 
 return M

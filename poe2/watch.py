@@ -35,11 +35,11 @@ def read_rules(path):
     if type(interval) is not int or interval < 30:
         raise ValueError("interval_seconds must be an integer >= 30")
     rules = cfg.get("rules", [])
-    if not isinstance(rules, list):
+    if not isinstance(rules, list) or any(not isinstance(r, dict) for r in rules):
         raise ValueError("Use [[rules]] for each watch rule")
     active, seen = [], set()
     for r in rules:
-        if not isinstance(r, dict) or type(r.get("enabled", False)) is not bool:
+        if type(r.get("enabled", False)) is not bool:
             raise ValueError("Invalid rule or enabled flag")
         if not r.get("enabled", False):
             continue

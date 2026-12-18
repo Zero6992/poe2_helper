@@ -14,7 +14,7 @@ from poe2.engine import open_engine
 from poe2.runtime import verify_manifest
 from poe2.trade.client import RateLimitedError, Trade2Client
 from poe2.trade.market import recommend
-from poe2.watch import discord_sender, watch
+from poe2.watch import discord_sender, read_rules, watch
 
 FIXTURE = Path(__file__).parent / "fixtures/witch.xml"
 SAMPLE_RULE = """[[rules]]
@@ -66,6 +66,12 @@ class TradeServer:
 
 
 class BuildTests(unittest.TestCase):
+    def test_engine_manifest_rejects_invalid_signature(self):
+        import base64
+
+        with self.assertRaisesRegex(ValueError, "signature"):
+            verify_manifest(b"manifest", base64.b64encode(bytes(64)))
+
     def test_trial_export_reload_and_source_preservation(self):
         source = FIXTURE.read_bytes()
         with tempfile.TemporaryDirectory() as d:
@@ -141,6 +147,18 @@ class WatchTests(unittest.TestCase):
         )
         self.env.start()
         self.addCleanup(self.env.stop)
+
+    def test_example_watchlist_is_disabled(self):
+        example = Path(__file__).resolve().parents[1] / "watchlist.example.toml"
+        _, active = read_rules(example)
+        self.assertEqual(active, [])
+
+    def test_rules_require_an_array_of_tables(self):
+        for content in ("[rules]\nenabled = false", 'rules = ["test-ring"]'):
+            with self.subTest(content=content):
+                self.rules.write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "watch rule"):
+                    read_rules(self.rules)
 
     def test_only_enabled_exact_price_dedup_and_retry(self):
         self.rules.write_text(
@@ -236,12 +254,14 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(len(server.queries), 2)
 
     def test_webhook_failure_does_not_disclose_url(self):
-        with patch(
-            "poe2.watch.httpx.post",
-            side_effect=httpx.ConnectError(os.environ["POB2_DISCORD_WEBHOOK"]),
+        with (
+            patch(
+                "poe2.watch.httpx.post",
+                side_effect=httpx.ConnectError(os.environ["POB2_DISCORD_WEBHOOK"]),
+            ),
+            self.assertRaises(RuntimeError) as exc,
         ):
-            with self.assertRaises(RuntimeError) as exc:
-                discord_sender()("test")
+            discord_sender()("test")
         self.assertNotIn("webhooks", str(exc.exception))
 
     def test_retry_after_blocks_following_queries(self):
@@ -258,9 +278,3 @@ class WatchTests(unittest.TestCase):
                 with self.assertRaises(RateLimitedError):
                     client.search("Standard", {"query": {}})
         self.assertEqual(len(requests), 1)
-
-    def test_engine_manifest_rejects_invalid_signature(self):
-        import base64
-
-        with self.assertRaisesRegex(ValueError, "signature"):
-            verify_manifest(b"manifest", base64.b64encode(bytes(64)))

@@ -19,7 +19,7 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-VERSION = "0.1.18"
+VERSION = "0.2.8"
 RELEASE = (
     f"https://github.com/Path-of-Agents/pob4agents/releases/download/poe2-v{VERSION}"
 )
@@ -37,9 +37,13 @@ def state_dir() -> Path:
     return Path(os.getenv("POB2_BUILD_DIR") or default).expanduser().resolve()
 
 
-def webhook_file() -> Path:
+def config_dir() -> Path:
     root = os.getenv("APPDATA") if os.name == "nt" else os.getenv("XDG_CONFIG_HOME")
-    return Path(root or Path.home() / ".config") / "poe2-build" / "discord-webhook"
+    return Path(root or Path.home() / ".config") / "poe2-build"
+
+
+def webhook_file() -> Path:
+    return config_dir() / "discord-webhook"
 
 
 def engine_dir() -> Path:
@@ -113,7 +117,9 @@ def bootstrap(archives: Path | None = None) -> Path:
                             shutil.copyfileobj(source, out)
                     (stage / "bin/luajit").chmod(0o755)
         if system == "linux":
-            probe = subprocess.run([stage / "bin/luajit", "-v"], capture_output=True)
+            probe = subprocess.run(
+                [stage / "bin/luajit", "-v"], capture_output=True, check=False
+            )
             if probe.returncode and b"GLIBC_" in probe.stderr:
                 print(
                     "Building the pinned Lua runtime for the local glibc version.",

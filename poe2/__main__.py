@@ -4,6 +4,7 @@
 import argparse
 import json
 import math
+import os
 import sqlite3
 import subprocess
 import sys
@@ -14,9 +15,10 @@ import httpx
 
 from .build import analyze, apply_edits, export_build, read_build, snapshot
 from .engine import open_engine
-from .runtime import bootstrap
+from .runtime import bootstrap, config_dir
 from .trade.client import RateLimitedError, SessionError, Trade2Client, TradeError
 from .trade.market import recommend
+from .trade.pricing import CURRENCIES, estimate, parse_item, read_input
 from .watch import watch
 
 GEAR_SLOTS = {
@@ -36,11 +38,35 @@ GEAR_SLOTS = {
 
 def parse_args(argv):
     p = argparse.ArgumentParser(
-        prog="python -m poe2", description="PoE2 構築試算與交易市集監看"
+        prog="python -m poe2", description="PoE2 Helper · 角色試算、裝備查價與市集監看"
     )
     sub = p.add_subparsers(dest="command", required=True)
     setup = sub.add_parser("setup", help="下載並驗證 PoB2 引擎")
     setup.add_argument("--archives", type=Path, help="從本機上游發行檔安裝")
+    price = sub.add_parser("price", help="由物品截圖或文字估算市集掛價")
+    price.add_argument("item", help="物品截圖、UTF-8 文字檔，或 - 從標準輸入讀取")
+    price.add_argument("--league", required=True)
+    price.add_argument("--currency", choices=("auto", *CURRENCIES), default="auto")
+    price.add_argument("--ex-per-div", type=float, help="以指定匯率將 D 與 E 統一為 E")
+    price.add_argument(
+        "--chaos-per-div", type=float, help="搭配 --ex-per-div，合併 D、E、混沌石的掛價"
+    )
+    price.add_argument("--exclude-account", help="排除指定的完整市集帳號，含 #編號")
+    price.add_argument(
+        "--exclude-id",
+        action="append",
+        default=[],
+        help="排除自己的刊登或物品 ID，可重複指定",
+    )
+    price.add_argument(
+        "--limit", type=int, choices=range(1, 51), default=30, metavar="1..50"
+    )
+    price.add_argument("--dry-run", action="store_true", help="離線核對辨識及篩選區間")
+    price.add_argument(
+        "--check-sceptre-bases",
+        action="store_true",
+        help="額外即時複查 +3、+4 召喚藍色權杖，預設使用已儲存的底材資料",
+    )
     w = sub.add_parser("watch", help="依已啟用的規則監看低價裝備")
     w.add_argument("--config", type=Path, default=Path("watchlist.toml"))
     w.add_argument("--once", action="store_true", help="只掃描一次")
@@ -108,6 +134,30 @@ def parse_args(argv):
 def run(args):
     if args.command == "setup":
         return {"engine": str(bootstrap(args.archives))}
+    if args.command == "price":
+        text, warnings = read_input(args.item)
+        item = parse_item(text, warnings)
+        account = args.exclude_account or os.getenv("POB2_TRADE_ACCOUNT")
+        account_path = config_dir() / "trade-account"
+        if not account and account_path.is_file():
+            account = account_path.read_text(encoding="utf-8-sig").strip()
+        with Trade2Client() as client:
+            result = estimate(
+                client,
+                item,
+                args.league,
+                args.currency,
+                args.limit,
+                args.ex_per_div,
+                args.dry_run,
+                exclude_account=account,
+                exclude_ids=args.exclude_id,
+                chaos_per_div=args.chaos_per_div,
+                check_sceptre_bases=args.check_sceptre_bases,
+            )
+        if warnings:
+            result["ocrText"] = text
+        return result
     if args.command == "watch":
         return watch(args.config, args.once)
     code = read_build(args.build)

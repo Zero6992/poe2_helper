@@ -1,0 +1,385 @@
+{
+  "league": "Conquerors of Wraeclast",
+  "asOf": "2026-12-14",
+  "categories": {
+    "weapon.bow": {
+      "criterion": "火焰點傷均值 ≥83，物等 ≥75",
+      "bases": {
+        "Gemini Bow": {
+          "nameZh": "雙子之弓",
+          "checkRare": true,
+          "sampleCount": 14
+        },
+        "Obliterator Bow": {
+          "nameZh": "毀滅者之弓",
+          "checkRare": false,
+          "sampleCount": 15
+        },
+        "Warmonger Bow": {
+          "nameZh": "狂戰者之弓",
+          "checkRare": false,
+          "sampleCount": 15
+        }
+      }
+    },
+    "weapon.crossbow": {
+      "criterion": "火焰點傷均值 ≥115，物等 ≥75",
+      "bases": {
+        "Desolate Crossbow": {
+          "nameZh": "蒼涼十字弓",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Elegant Crossbow": {
+          "nameZh": "優雅十字弓",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Gemini Crossbow": {
+          "nameZh": "雙子十字弓",
+          "checkRare": false,
+          "sampleCount": 9
+        },
+        "Intricate Crossbow": {
+          "nameZh": "錯綜十字弓",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Siege Crossbow": {
+          "nameZh": "攻城十字弓",
+          "checkRare": true,
+          "sampleCount": 9
+        }
+      }
+    },
+    "weapon.dagger": {
+      "criterion": "火焰點傷均值 ≥83，物等 ≥75",
+      "bases": {
+        "Honed Dagger": {
+          "nameZh": "砥鋒匕首",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Storm Dagger": {
+          "nameZh": "風暴匕首",
+          "checkRare": true,
+          "sampleCount": 9
+        }
+      }
+    },
+    "weapon.spear": {
+      "criterion": "火焰點傷均值 ≥83，物等 ≥75",
+      "bases": {
+        "Akoyan Spear": {
+          "nameZh": "艾古亞長矛",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Flying Spear": {
+          "nameZh": "翱翔長矛",
+          "checkRare": false,
+          "sampleCount": 8
+        }
+      }
+    },
+    "weapon.warstaff": {
+      "criterion": "火焰點傷均值 ≥115，物等 ≥75",
+      "bases": {
+        "Bolting Quarterstaff": {
+          "nameZh": "雷霆細杖",
+          "checkRare": true,
+          "sampleCount": 9
+        },
+        "Dreaming Quarterstaff": {
+          "nameZh": "夢境細杖",
+          "checkRare": true,
+          "sampleCount": 10
+        }
+      }
+    },
+    "weapon.twomace": {
+      "criterion": "火焰點傷均值 ≥115，物等 ≥75",
+      "bases": {
+        "Ironwood Greathammer": {
+          "nameZh": "鐵木巨錘",
+          "checkRare": true,
+          "sampleCount": 9
+        },
+        "Massive Greathammer": {
+          "nameZh": "巨型巨錘",
+          "checkRare": false,
+          "sampleCount": 10
+        }
+      }
+    },
+    "weapon.wand": {
+      "criterion": "全部法術技能 +3，物等 ≥78",
+      "bases": {
+        "Attuned Wand": {
+          "nameZh": "調和法杖",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Dueling Wand": {
+          "nameZh": "單挑法杖",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Galvanic Wand": {
+          "nameZh": "電能法杖",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Siphoning Wand": {
+          "nameZh": "虹吸法杖",
+          "checkRare": true,
+          "sampleCount": 10
+        }
+      }
+    },
+    "weapon.staff": {
+      "criterion": "全部法術技能 +4，物等 ≥78",
+      "bases": {
+        "Chiming Staff": {
+          "nameZh": "鳴響長杖",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Reaping Staff": {
+          "nameZh": "死神長杖",
+          "checkRare": false,
+          "sampleCount": 8
+        }
+      }
+    },
+    "armour.quiver": {
+      "criterion": "弓技能傷害 ≥41%，物等 ≥75",
+      "bases": {
+        "Primed Quiver": {
+          "nameZh": "灌注箭袋",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Visceral Quiver": {
+          "nameZh": "內臟箭袋",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Volant Quiver": {
+          "nameZh": "速射箭袋",
+          "checkRare": true,
+          "sampleCount": 10
+        }
+      }
+    },
+    "armour.boots": {
+      "criterion": "移動速度 35%，物等 ≥82",
+      "bases": {
+        "Daggerfoot Shoes": {
+          "nameZh": "捷足輕鞋",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Dragonscale Boots": {
+          "nameZh": "龍鱗長靴",
+          "checkRare": true,
+          "sampleCount": 11
+        },
+        "Drakeskin Boots": {
+          "nameZh": "龍膚長靴",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Quickslip Shoes": {
+          "nameZh": "速行輕鞋",
+          "checkRare": true,
+          "sampleCount": 15
+        },
+        "Sandsworn Sandals": {
+          "nameZh": "沙誓便鞋",
+          "checkRare": true,
+          "sampleCount": 14
+        },
+        "Sekhema Sandals": {
+          "nameZh": "絲克瑪便鞋",
+          "checkRare": true,
+          "sampleCount": 9
+        }
+      }
+    },
+    "armour.gloves": {
+      "criterion": "攻速 16%，物等 ≥78",
+      "bases": {
+        "Barbed Bracers": {
+          "nameZh": "鉤刺護腕",
+          "checkRare": true,
+          "sampleCount": 6
+        },
+        "Polished Bracers": {
+          "nameZh": "亮澤護腕",
+          "checkRare": true,
+          "sampleCount": 9
+        },
+        "Secured Wraps": {
+          "nameZh": "牢固裹手",
+          "checkRare": true,
+          "sampleCount": 6
+        },
+        "War Wraps": {
+          "nameZh": "戰爭裹手",
+          "checkRare": true,
+          "sampleCount": 4
+        }
+      }
+    },
+    "armour.chest": {
+      "criterion": "精魂 ≥50，物等 ≥78",
+      "bases": {
+        "Falconer's Jacket": {
+          "nameZh": "訓鷹者外衣",
+          "checkRare": false,
+          "sampleCount": 15
+        },
+        "Sacramental Robe": {
+          "nameZh": "聖禮長袍",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Sleek Jacket": {
+          "nameZh": "光滑外衣",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Slipstrike Vest": {
+          "nameZh": "快速打擊背心",
+          "checkRare": false,
+          "sampleCount": 15
+        },
+        "Vile Robe": {
+          "nameZh": "惡毒長袍",
+          "checkRare": true,
+          "sampleCount": 15
+        }
+      }
+    },
+    "armour.helmet": {
+      "criterion": "召喚物技能 +2，物等 ≥78",
+      "bases": {
+        "Ancestral Tiara": {
+          "nameZh": "先祖頭冠",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Freebooter Cap": {
+          "nameZh": "劫掠者便帽",
+          "checkRare": true,
+          "sampleCount": 10
+        },
+        "Jade Tiara": {
+          "nameZh": "翠玉頭冠",
+          "checkRare": true,
+          "sampleCount": 6
+        },
+        "Kamasan Tiara": {
+          "nameZh": "卡瑪薩頭冠",
+          "checkRare": true,
+          "sampleCount": 9
+        }
+      }
+    },
+    "weapon.sceptre": {
+      "criterion": "召喚物技能 +3、+4 分組，100 精魂，物等 ≥78",
+      "bases": {
+        "Rattling Sceptre": {
+          "nameZh": "雜響權杖",
+          "checkRare": true,
+          "samplesByLevel": {
+            "3": 48,
+            "4": 23
+          }
+        },
+        "Omen Sceptre": {
+          "nameZh": "徵兆權杖",
+          "checkRare": false,
+          "samplesByLevel": {
+            "3": 22,
+            "4": 22
+          }
+        },
+        "Wrath Sceptre": {
+          "nameZh": "暴怒權杖",
+          "checkRare": false,
+          "samplesByLevel": {
+            "3": 13,
+            "4": 17
+          }
+        }
+      }
+    },
+    "armour.shield": {
+      "criterion": "塔赫亞、瓦爾、要塞塔盾取物等 ≥80、增加護甲 ≥101%。皇族與黑鋼塔盾取物等 ≥78、固定護甲 ≥240。紋章盾取物等 ≥78、增加護甲與能盾 ≥101%。",
+      "bases": {
+        "Tawhoan Tower Shield": {
+          "nameZh": "塔赫亞塔盾",
+          "checkRare": true,
+          "sampleCount": 15
+        },
+        "Vaal Tower Shield": {
+          "nameZh": "瓦爾塔盾",
+          "checkRare": false,
+          "sampleCount": 15
+        },
+        "Fortress Tower Shield": {
+          "nameZh": "要塞塔盾",
+          "checkRare": false,
+          "sampleCount": 15
+        },
+        "Royal Tower Shield": {
+          "nameZh": "皇族塔盾",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Blacksteel Tower Shield": {
+          "nameZh": "黑鋼塔盾",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Blacksteel Crest Shield": {
+          "nameZh": "烏鋼紋章盾",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Vaal Crest Shield": {
+          "nameZh": "瓦爾紋章盾",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Sekheman Crest Shield": {
+          "nameZh": "絲克瑪紋章盾",
+          "checkRare": false,
+          "sampleCount": 10
+        }
+      }
+    },
+    "armour.buckler": {
+      "criterion": "物等 ≥78、增加閃避 ≥101%",
+      "bases": {
+        "Desert Buckler": {
+          "nameZh": "沙漠輕盾",
+          "checkRare": false,
+          "sampleCount": 10
+        },
+        "Ancient Buckler": {
+          "nameZh": "遠古輕盾",
+          "checkRare": false,
+          "sampleCount": 7
+        },
+        "Gutspike Buckler": {
+          "nameZh": "挑腸輕盾",
+          "checkRare": false,
+          "sampleCount": 10
+        }
+      }
+    }
+  }
+}

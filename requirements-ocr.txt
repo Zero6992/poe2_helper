@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+-r requirements.txt
+rapidocr-onnxruntime==1.4.4
+opencc-python-reimplemented==0.1.7
