@@ -504,7 +504,11 @@ class MarketTests(unittest.TestCase):
                 json={"result": [e for e in rows if e["id"] in ids] + [listing(99, 1)]},
             )
 
-        with Trade2Client(transport=httpx.MockTransport(handler)) as c:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("poe2.trade.limits.state_dir", return_value=Path(tmp)),
+            Trade2Client(transport=httpx.MockTransport(handler), cookie="") as c,
+        ):
             result = estimate(c, parse_item(OWL), "Test", "divine")
         self.assertEqual(result["sampleCount"], 4)
         self.assertEqual(result["estimate"]["recommended"], 30)

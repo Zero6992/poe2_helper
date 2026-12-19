@@ -48,6 +48,7 @@ class TradeServer:
     def __init__(self, *entries):
         self.entries = entries
         self.queries = []
+        self.time = 1000.0
 
     def reply(self, req):
         assert req.url.host == "www.pathofexile.com"
@@ -61,8 +62,14 @@ class TradeServer:
         assert req.url.params["query"] == "abc"
         return httpx.Response(200, json={"result": self.entries})
 
-    def client(self):
-        return Trade2Client(transport=httpx.MockTransport(self.reply), cookie="")
+    def client(self, **kwargs):
+        self.time += 180
+        return Trade2Client(
+            transport=httpx.MockTransport(self.reply),
+            cookie="",
+            now=lambda: self.time,
+            **kwargs,
+        )
 
 
 class BuildTests(unittest.TestCase):
@@ -114,7 +121,12 @@ class BuildTests(unittest.TestCase):
         server = TradeServer(
             listing("upgrade"), listing("same", mod=""), listing("pricey", price=6)
         )
-        with open_engine() as rpc, server.client() as client:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("poe2.trade.limits.state_dir", return_value=Path(tmp)),
+            open_engine() as rpc,
+            server.client() as client,
+        ):
             rpc("import_code", code=read_build(str(FIXTURE)), mode="replace")
             before = rpc("get_stats")["stats"]["Life"]
             report = recommend(rpc, client, "Ring 1", "Standard", 5, "exalted")

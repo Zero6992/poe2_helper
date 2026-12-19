@@ -17,6 +17,7 @@ from .build import analyze, apply_edits, export_build, read_build, snapshot
 from .engine import open_engine
 from .runtime import bootstrap, config_dir
 from .trade.client import RateLimitedError, SessionError, Trade2Client, TradeError
+from .trade.limits import TradeGuard
 from .trade.market import recommend
 from .trade.pricing import CURRENCIES, estimate, parse_item, read_input
 from .watch import watch
@@ -41,6 +42,7 @@ def parse_args(argv):
         prog="python -m poe2", description="PoE2 Helper · 角色試算、裝備查價與市集監看"
     )
     sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("trade-status", help="只讀本機市集額度、暫停及快取狀態")
     setup = sub.add_parser("setup", help="下載並驗證 PoB2 引擎")
     setup.add_argument("--archives", type=Path, help="從本機上游發行檔安裝")
     price = sub.add_parser("price", help="由物品截圖或文字估算市集掛價")
@@ -62,6 +64,9 @@ def parse_args(argv):
         "--limit", type=int, choices=range(1, 51), default=30, metavar="1..50"
     )
     price.add_argument("--dry-run", action="store_true", help="離線核對辨識及篩選區間")
+    price.add_argument(
+        "--offline", action="store_true", help="只用本機快取查價，缺資料時停止"
+    )
     price.add_argument(
         "--check-sceptre-bases",
         action="store_true",
@@ -115,6 +120,9 @@ def parse_args(argv):
             )
         if name == "upgrades":
             cmd.add_argument(
+                "--offline", action="store_true", help="只用本機角色檔與市集快取"
+            )
+            cmd.add_argument(
                 "--slot",
                 action="append",
                 help='例：Gloves 或 "Ring 1"，預設為已穿戴的主要部位',
@@ -132,6 +140,12 @@ def parse_args(argv):
 
 
 def run(args):
+    if args.command == "trade-status":
+        guard = TradeGuard()
+        try:
+            return guard.status()
+        finally:
+            guard.close()
     if args.command == "setup":
         return {"engine": str(bootstrap(args.archives))}
     if args.command == "price":
@@ -141,7 +155,7 @@ def run(args):
         account_path = config_dir() / "trade-account"
         if not account and account_path.is_file():
             account = account_path.read_text(encoding="utf-8-sig").strip()
-        with Trade2Client() as client:
+        with Trade2Client(offline=args.offline) as client:
             result = estimate(
                 client,
                 item,
@@ -155,11 +169,19 @@ def run(args):
                 chaos_per_div=args.chaos_per_div,
                 check_sceptre_bases=args.check_sceptre_bases,
             )
+            if not args.dry_run:
+                result["tradeUsage"] = client.usage()
         if warnings:
             result["ocrText"] = text
         return result
     if args.command == "watch":
         return watch(args.config, args.once)
+    if (
+        args.command == "upgrades"
+        and args.offline
+        and args.build.startswith("https://")
+    ):
+        raise ValueError("離線模式請使用本機角色檔。")
     code = read_build(args.build)
     with open_engine() as rpc:
         rpc("import_code", code=code, mode="replace")
@@ -181,7 +203,7 @@ def run(args):
             if not slots:
                 raise ValueError("No equipped gear slot available to compare.")
             reports, errors = [], []
-            with Trade2Client() as client:
+            with Trade2Client(offline=args.offline) as client:
                 for slot in dict.fromkeys(slots):
                     try:
                         reports.append(
@@ -200,7 +222,7 @@ def run(args):
                         errors.append(f"{slot}: {exc}")
                         if isinstance(exc, (RateLimitedError, SessionError)):
                             break
-            return {"slots": reports, "errors": errors}
+            return {"slots": reports, "errors": errors, "tradeUsage": client.usage()}
         if args.out and (
             not args.build.startswith("https://")
             and Path(args.build).resolve() == args.out.resolve()

@@ -1,5 +1,7 @@
 # 物品查價與估價規則
 
+查價前可用 `python -m poe2 trade-status` 查看本機使用量。`price --dry-run` 只產生查詢條件，`price --offline` 則以先前完整快取的搜尋與明細執行原有估價流程。若結果有 `tradeUsage.oldestCachedAt`，這是最早一筆快取的 UTC 時間。`asOf` 是產生估價的時間。快照不能保證刊登仍在架上。詳見[市集限流與快取](trade-limits.md)。
+
 `price` 使用國際服 PC 即時直購刊登，不需角色配置。先按[安裝步驟](../README.md#安裝)執行 `setup`。若要直接讀取圖片，在同一個 Python 環境額外執行 `python -m pip install -r requirements-ocr.txt`。圖片辨識在本機進行，市集只收到搜尋條件。每張圖請保留一件物品的完整提示框。
 
 ```sh

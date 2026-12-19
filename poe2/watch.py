@@ -21,7 +21,7 @@ else:
     import tomli as tomllib
 
 from .runtime import state_dir, webhook_file
-from .trade.client import RateLimitedError, Trade2Client
+from .trade.client import RateLimitedError, SessionError, Trade2Client
 from .trade.listings import compact_listing
 from .trade.market import find_listings, within_budget
 from .trade.query import apply_trade_filters
@@ -199,15 +199,17 @@ def scan_config(client, path):
                 if isinstance(exc, DiscordRateLimit):
                     interval = max(interval, exc.delay)
                     break
-                if isinstance(exc, RateLimitedError):
+                if isinstance(exc, (RateLimitedError, SessionError)):
                     break
         report["sent"] = db.total_changes
     return report, interval
 
 
 def watch(path, once):
-    # Reuse the client (and its rate-limit windows) across every rule and polling cycle.
-    with Trade2Client() as client:
+    # Notifications must never be sent from a cached snapshot.
+    with Trade2Client(fresh=True) as client:
+        if client.offline:
+            raise ValueError("離線模式不執行即時監看或傳送通知。")
         while True:
             try:
                 report, interval = scan_config(client, path)

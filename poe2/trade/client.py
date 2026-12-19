@@ -3,14 +3,19 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import time
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import httpx
 
+from .limits import RateLimitedError, TradeError, TradeGuard
 from .query import (
     TRADE2_BASE_URL,
     TRADE2_REALM,
@@ -21,14 +26,10 @@ from .query import (
 from .redact import redact_secrets
 
 if TYPE_CHECKING:
-    from typing_extensions import Self
+    from typing import Self
 
 MAX_FETCH_IDS = 10
 DEFAULT_MAX_WAIT_SEC = 30.0
-
-
-class TradeError(RuntimeError):
-    """Request-level trade failure (exit 1)."""
 
 
 class QueryTooComplexError(TradeError):
@@ -45,10 +46,6 @@ class SessionError(TradeError):
     """Missing, expired or invalid trade2 session (weighted searches need a logged-in session)."""
 
 
-class RateLimitedError(TradeError):
-    """GGG rate limit would need a longer wait than allowed."""
-
-
 def env_cookie() -> str | None:
     """trade2 session from ``POB2_POE_COOKIE`` (full Cookie header) or ``POB2_POESESSID``; never from argv.
 
@@ -63,59 +60,52 @@ def env_cookie() -> str | None:
     return sess if sess.startswith("POESESSID=") else f"POESESSID={sess}"
 
 
-def _parse_windows(spec: str | None) -> list[tuple[int, int]]:
-    """Parse ``"5:10:60,15:60:300"`` into ``[(hits_or_max, period_sec), ...]``."""
-    out: list[tuple[int, int]] = []
-    for part in (spec or "").split(","):
-        bits = part.strip().split(":")
-        if len(bits) >= 2 and bits[0].isdigit() and bits[1].isdigit():
-            out.append((int(bits[0]), int(bits[1])))
-    return out
-
-
-class RateLimiter:
-    """In-process limiter fed by ``X-Rate-Limit-<Rule>`` / ``-State`` headers, keyed by policy."""
-
-    def __init__(
-        self,
-        *,
-        max_wait_sec: float,
-        sleep: Callable[[float], None],
-        now: Callable[[], float],
-    ) -> None:
-        self.max_wait_sec = max_wait_sec
-        self._sleep = sleep
-        self._now = now
-        self._blocked_until: dict[str, float] = {}
-
-    def wait(self, policy: str) -> None:
-        delay = self._blocked_until.get(policy, 0.0) - self._now()
-        if delay <= 0:
-            return
-        if delay > self.max_wait_sec:
-            raise RateLimitedError(f"trade2 rate limit: retry in {int(delay) + 1}s.")
-        self._sleep(delay)
-
-    def record(self, policy: str, headers: httpx.Headers) -> None:
-        retry = headers.get("retry-after", "")
-        wait_s = float(retry) if retry.isdigit() else 0.0
-        for rule in (headers.get("x-rate-limit-rules") or "").split(","):
-            rule = rule.strip().lower()
-            if not rule:
-                continue
-            limits = _parse_windows(headers.get(f"x-rate-limit-{rule}"))
-            states = _parse_windows(headers.get(f"x-rate-limit-{rule}-state"))
-            for spec in (headers.get(f"x-rate-limit-{rule}-state") or "").split(","):
-                parts = spec.strip().split(":")
-                if len(parts) == 3 and parts[2].isdigit():
-                    wait_s = max(wait_s, float(parts[2]))
-            for (max_hits, period), (hits, _) in zip(limits, states, strict=False):
-                if hits >= max_hits - 1:
-                    wait_s = max(wait_s, float(period))
-        if wait_s > 0:
-            self._blocked_until[policy] = max(
-                self._blocked_until.get(policy, 0), self._now() + wait_s
+def _saved_entry(entry: JsonObj) -> JsonObj:
+    """Retain comparison fields and exact owner matching, never whisper/buy tokens."""
+    listing = as_obj(entry.get("listing"))
+    item = as_obj(entry.get("item"))
+    return {
+        "id": entry["id"],
+        "listing": {
+            "account": {"name": as_obj(listing.get("account")).get("name")},
+            "price": {
+                k: v
+                for k, v in as_obj(listing.get("price")).items()
+                if k in ("amount", "currency", "type")
+            },
+            "indexed": listing.get("indexed"),
+        },
+        "item": {
+            k: v
+            for k, v in item.items()
+            if k.endswith("Mods")
+            or k
+            in (
+                "id",
+                "verified",
+                "name",
+                "typeLine",
+                "baseType",
+                "ilvl",
+                "identified",
+                "rarity",
+                "corrupted",
+                "sanctified",
+                "mirrored",
+                "split",
+                "fractured",
+                "doubleCorrupted",
+                "sockets",
+                "socketedItems",
+                "requirements",
+                "properties",
+                "grantedSkills",
+                "quality",
+                "talismanTier",
+                "frameType",
             )
+        },
+    }
 
 
 class Trade2Client:
@@ -131,6 +121,8 @@ class Trade2Client:
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         now: Callable[[], float] = time.time,
+        offline: bool = False,
+        fresh: bool = False,
     ) -> None:
         self.cookie = cookie if cookie is not None else env_cookie()
         headers = {
@@ -142,40 +134,77 @@ class Trade2Client:
         self._http = httpx.Client(
             timeout=timeout, headers=headers, transport=transport, proxy=proxy
         )
-        self.limiter = RateLimiter(max_wait_sec=max_wait_sec, sleep=sleep, now=now)
+        self.limiter = TradeGuard(
+            max_wait_sec=max_wait_sec, sleep=sleep, now=now, timeout=timeout
+        )
+        self.offline = offline or os.getenv("POB2_TRADE_OFFLINE") == "1"
+        self.fresh = fresh
+        self.cache_hits = self.live_requests = 0
+        self.oldest_hit = None
 
     def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_exc: object) -> None:
+        self.limiter.close()
         self._http.close()
 
     @property
     def logged_in(self) -> bool:
         return bool(self.cookie)
 
-    def _request(
-        self,
-        method: str,
-        path: str,
-        policy: str,
-        *,
-        body: JsonObj | None = None,
-        params: dict[str, str] | None = None,
-    ) -> JsonObj:
-        self.limiter.wait(policy)
+    def usage(self):
+        return {
+            "offline": self.offline,
+            "liveRequests": self.live_requests,
+            "cachedEntries": self.cache_hits,
+            "oldestCachedAt": (
+                datetime.fromtimestamp(self.oldest_hit, timezone.utc).isoformat()
+                if self.oldest_hit is not None
+                else None
+            ),
+        }
+
+    def _key(self, route, value):
+        # Namespace saved results by session. The budget itself is always shared.
+        raw = json.dumps([self.cookie or "", route, value], sort_keys=True)
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def _reserve(self, route, keys):
+        ticket, cached = self.limiter.reserve(
+            route, keys, offline=self.offline, fresh=self.fresh
+        )
+        if cached:
+            self.cache_hits += len(cached)
+            oldest = min(t for t, _ in cached.values())
+            self.oldest_hit = (
+                oldest if self.oldest_hit is None else min(self.oldest_hit, oldest)
+            )
+        return ticket, {k: v for k, (_, v) in cached.items()}
+
+    @contextmanager
+    def _request(self, ticket, method, path, *, body=None, params=None):
+        response = None
+        saved = {}
         try:
-            resp = self._http.request(
+            self.live_requests += 1
+            response = self._http.request(
                 method, f"{TRADE2_BASE_URL}{path}", json=body, params=params
             )
+            yield self._decode(response), saved
         except httpx.HTTPError as exc:
             raise TradeError(f"trade2 request failed: {type(exc).__name__}") from exc
-        self.limiter.record(policy, resp.headers)
-        if resp.status_code == 429 and "retry-after" not in resp.headers:
-            self.limiter.record(policy, httpx.Headers({"Retry-After": "60"}))
+        finally:
+            # Errors including malformed JSON and every 429 must reach other clients.
+            self.limiter.finish(ticket, response, saved)
+
+    def _decode(self, resp):
         if resp.status_code == 429:
+            retry = resp.headers.get("retry-after", "").strip()
+            hint = f"伺服器要求等候 {retry} 秒。" if retry.isdigit() else ""
             raise RateLimitedError(
-                f"trade2 rate limit hit (429); retry in {resp.headers.get('retry-after') or '?'}s."
+                f"Trade2 已限流（429）。{hint}已暫停所有市集請求。"
+                "可用 python -m poe2 trade-status 查本機狀態。"
             )
         if resp.status_code in (401, 403):
             raise SessionError(SESSION_HINT)
@@ -204,29 +233,53 @@ class Trade2Client:
         return payload
 
     def search(self, league: str, body: JsonObj) -> JsonObj:
-        return self._request(
-            "POST",
-            f"/api/trade2/search/{TRADE2_REALM}/{quote(league, safe='')}",
-            "search",
-            body=lock_securable_query(body),
-        )
+        body = lock_securable_query(body)
+        path = f"/api/trade2/search/{TRADE2_REALM}/{quote(league, safe='')}"
+        key = self._key("search", [path, body])
+        ticket, hits = self._reserve("search", [key])
+        if ticket is None:
+            return hits[key]
+        with self._request(ticket, "POST", path, body=body) as (data, saved):
+            ids = data.get("result")
+            if (
+                isinstance(data.get("id"), str)
+                and data["id"]
+                and isinstance(ids, list)
+                and all(isinstance(i, str) and i.isalnum() for i in ids)
+            ):
+                saved[key] = {
+                    k: data[k] for k in ("id", "total", "result") if k in data
+                }
+            return data
 
     def fetch(self, ids: Iterable[str], query_id: str) -> list[JsonObj]:
-        id_list = [str(i) for i in ids]
-        out: list[JsonObj] = []
-        for start in range(0, len(id_list), MAX_FETCH_IDS):
-            chunk = ",".join(id_list[start : start + MAX_FETCH_IDS])
-            data = self._request(
-                "GET",
-                f"/api/trade2/fetch/{chunk}",
-                "fetch",
-                params={"query": query_id, "realm": TRADE2_REALM},
-            )
-            rows = data.get("result")
-            if not isinstance(rows, list):
-                raise TradeError("Trade2 returned an incomplete fetch result.")
-            out.extend(row for row in rows if isinstance(row, dict))
-        return out
+        # Keep the server's order even when different searches found the same item.
+        keys = {str(i): self._key("fetch", str(i)) for i in ids}
+        pending = dict(keys)
+        rows = {}
+        while pending:
+            ticket, hits = self._reserve("fetch", pending.values())
+            for i, key in list(pending.items()):
+                if key in hits:
+                    rows[i] = hits[key]
+                    del pending[i]
+            if ticket is None:
+                break
+            batch = list(pending)[:MAX_FETCH_IDS]
+            path = "/api/trade2/fetch/" + ",".join(batch)
+            params = {"query": query_id, "realm": TRADE2_REALM}
+            with self._request(ticket, "GET", path, params=params) as (data, saved):
+                results = data.get("result")
+                if not isinstance(results, list):
+                    raise TradeError("Trade2 returned an incomplete fetch result.")
+                for entry in results:
+                    i = as_obj(entry).get("id")
+                    if i in batch:
+                        rows[i] = entry
+                        saved[pending[i]] = _saved_entry(entry)
+                for i in batch:
+                    del pending[i]
+        return [rows[i] for i in keys if i in rows]
 
 
 def trade_web_url(league: str, query_id: str) -> str:
